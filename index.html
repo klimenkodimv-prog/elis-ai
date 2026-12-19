@@ -69,18 +69,27 @@
     .recent-item.active { background: rgba(139, 92, 246, 0.22); color: #fff; border: 1px solid rgba(139, 92, 246, 0.35); }
 
     .sidebar-footer { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .user-profile { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; background: var(--bg-card); }
-    .avatar { width: 32px; height: 32px; border-radius: 50%; background: #4c1d95; display: grid; place-items: center; font-weight: 600; font-size: 13px; }
-    .user-info { font-size: 12.5px; }
-    .user-info span { display: block; color: var(--text-muted); font-size: 11px; }
+    .user-profile { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: var(--bg-card); }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: #4c1d95; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex-shrink: 0; }
+    .user-info { font-size: 12.5px; min-width: 0; }
+    .user-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-info span { display: block; color: var(--text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .auth-actions { display: flex; gap: 6px; }
+    .auth-btn {
+      flex: 1; background: var(--bg-panel); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; font-size: 12px; cursor: pointer; transition: 0.15s;
+    }
+    .auth-btn:hover { border-color: var(--accent); background: rgba(139, 92, 246, 0.18); }
 
     /* Main Workspace */
     .main { flex: 1; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 25%, rgba(109,40,217,0.16), transparent 55%), var(--bg-app); }
-    .topbar { height: 64px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+    .topbar { height: 64px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); gap: 12px; }
     .mode-select {
       background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border);
       padding: 8px 14px; border-radius: 999px; font-size: 13px; outline: none; cursor: pointer;
     }
+    .sync-status { font-size: 12px; color: var(--text-muted); }
 
     /* Welcome / Chat area */
     .content { flex: 1; overflow-y: auto; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; }
@@ -159,6 +168,34 @@
     }
     .send-btn:hover { background: var(--accent-soft); }
 
+    /* Auth Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 380px; background: var(--bg-panel);
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 22px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-tabs { display: flex; gap: 8px; }
+    .modal-tab {
+      flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); cursor: pointer; font-size: 13px;
+    }
+    .modal-tab.active { background: rgba(139,92,246,0.22); color: #fff; border-color: var(--accent); }
+    .modal input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-app); color: #fff; outline: none;
+    }
+    .modal-submit {
+      padding: 10px; border-radius: 10px; border: none;
+      background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
+    }
+    .modal-error { color: #fda4af; font-size: 12.5px; min-height: 16px; }
+    .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 12.5px; align-self: center; }
+
     @media (max-width: 768px) {
       .sidebar { display: none; }
       .quick-cards { grid-template-columns: 1fr; }
@@ -173,8 +210,18 @@
     <div class="recent-list" id="recentList"></div>
     <div class="sidebar-footer">
       <div class="user-profile">
-        <div class="avatar">E</div>
-        <div class="user-info">Owner<span>Elis Workspace</span></div>
+        <div class="avatar" id="userAvatar">E</div>
+        <div class="user-info">
+          <strong id="userName">Guest</strong>
+          <span id="userEmail">Локальний режим</span>
+        </div>
+      </div>
+      <div class="auth-actions" id="guestActions">
+        <button class="auth-btn" type="button" onclick="openAuthModal('login')">Увійти</button>
+        <button class="auth-btn" type="button" onclick="openAuthModal('register')">Реєстрація</button>
+      </div>
+      <div class="auth-actions" id="authedActions" style="display: none;">
+        <button class="auth-btn" type="button" onclick="logout()">Вийти</button>
       </div>
     </div>
   </aside>
@@ -187,6 +234,7 @@
         <option value="Elis Search">Elis Search (Пошук та аналіз)</option>
         <option value="Elis Vision">Elis Vision (Контент та зображення)</option>
       </select>
+      <span class="sync-status" id="syncStatus">Гість (localStorage)</span>
     </header>
 
     <section class="content" id="content">
@@ -230,8 +278,25 @@
     </div>
   </main>
 
+  <div class="modal-backdrop" id="authModal">
+    <form class="modal" onsubmit="submitAuth(event)">
+      <div class="modal-tabs">
+        <button class="modal-tab active" id="tabLogin" type="button" onclick="switchAuthTab('login')">Вхід</button>
+        <button class="modal-tab" id="tabRegister" type="button" onclick="switchAuthTab('register')">Реєстрація</button>
+      </div>
+      <input type="text" id="authName" placeholder="Ім'я (необов'язково)" style="display: none;" />
+      <input type="email" id="authEmail" placeholder="Email" required />
+      <input type="password" id="authPassword" placeholder="Пароль (від 6 символів)" required minlength="6" />
+      <div class="modal-error" id="authError"></div>
+      <button class="modal-submit" type="submit" id="authSubmit">Увійти</button>
+      <button class="modal-close" type="button" onclick="closeAuthModal()">Закрити</button>
+    </form>
+  </div>
+
   <script>
     const STORAGE_KEY = 'elis_chats_v1';
+    const TOKEN_KEY = 'elis_auth_token_v1';
+
     const input = document.getElementById('input');
     const chatLog = document.getElementById('chatLog');
     const welcome = document.getElementById('welcome');
@@ -240,12 +305,31 @@
     const attachmentsEl = document.getElementById('attachments');
     const fileInput = document.getElementById('fileInput');
     const imageInput = document.getElementById('imageInput');
+    const syncStatus = document.getElementById('syncStatus');
 
-    let chats = loadChats();
+    const authModal = document.getElementById('authModal');
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const authName = document.getElementById('authName');
+    const authEmail = document.getElementById('authEmail');
+    const authPassword = document.getElementById('authPassword');
+    const authError = document.getElementById('authError');
+    const authSubmit = document.getElementById('authSubmit');
+
+    let authMode = 'login';
+    let authToken = localStorage.getItem(TOKEN_KEY) || '';
+    let currentUser = null;
+    let chats = loadLocalChats();
     let currentChatId = chats[0]?.id || crypto.randomUUID();
     let pendingAttachments = [];
 
-    function loadChats() {
+    function authHeaders(extra = {}) {
+      const headers = { ...extra };
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+      return headers;
+    }
+
+    function loadLocalChats() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         const parsed = JSON.parse(raw || '[]');
@@ -255,8 +339,146 @@
       }
     }
 
-    function saveChats() {
+    function saveLocalChats() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(chats.slice(0, 30)));
+    }
+
+    async function syncChatsToServer() {
+      if (!authToken) return;
+      try {
+        syncStatus.textContent = 'Збереження...';
+        const res = await fetch('/api/chats', {
+          method: 'PUT',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ chats: chats.slice(0, 30) })
+        });
+        if (!res.ok) throw new Error('Sync failed');
+        syncStatus.textContent = 'Синхронізовано з сервером';
+      } catch {
+        syncStatus.textContent = 'Помилка синхронізації';
+      }
+    }
+
+    async function persistChats() {
+      saveLocalChats();
+      if (authToken) {
+        await syncChatsToServer();
+      }
+    }
+
+    function renderUserUI() {
+      const userName = document.getElementById('userName');
+      const userEmail = document.getElementById('userEmail');
+      const userAvatar = document.getElementById('userAvatar');
+      const guestActions = document.getElementById('guestActions');
+      const authedActions = document.getElementById('authedActions');
+
+      if (currentUser) {
+        userName.textContent = currentUser.name || 'User';
+        userEmail.textContent = currentUser.email;
+        userAvatar.textContent = (currentUser.name || currentUser.email || 'E')[0].toUpperCase();
+        guestActions.style.display = 'none';
+        authedActions.style.display = 'flex';
+        syncStatus.textContent = 'Синхронізовано з сервером';
+      } else {
+        userName.textContent = 'Guest';
+        userEmail.textContent = 'Локальний режим';
+        userAvatar.textContent = 'E';
+        guestActions.style.display = 'flex';
+        authedActions.style.display = 'none';
+        syncStatus.textContent = 'Гість (localStorage)';
+      }
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      authError.textContent = '';
+      if (mode === 'register') {
+        tabRegister.classList.add('active');
+        tabLogin.classList.remove('active');
+        authName.style.display = 'block';
+        authSubmit.textContent = 'Зареєструватися';
+      } else {
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+        authName.style.display = 'none';
+        authSubmit.textContent = 'Увійти';
+      }
+    }
+
+    function openAuthModal(mode = 'login') {
+      switchAuthTab(mode);
+      authModal.classList.add('open');
+      authEmail.focus();
+    }
+
+    function closeAuthModal() {
+      authModal.classList.remove('open');
+      authError.textContent = '';
+    }
+
+    async function submitAuth(e) {
+      e.preventDefault();
+      authError.textContent = '';
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const payload = {
+        email: authEmail.value.trim(),
+        password: authPassword.value
+      };
+      if (authMode === 'register' && authName.value.trim()) {
+        payload.name = authName.value.trim();
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Помилка авторизації');
+
+        authToken = data.token;
+        currentUser = data.user;
+        localStorage.setItem(TOKEN_KEY, authToken);
+        renderUserUI();
+        closeAuthModal();
+        await loadServerChats();
+      } catch (err) {
+        authError.textContent = err.message;
+      }
+    }
+
+    function logout() {
+      authToken = '';
+      currentUser = null;
+      localStorage.removeItem(TOKEN_KEY);
+      chats = loadLocalChats();
+      currentChatId = chats[0]?.id || crypto.randomUUID();
+      renderUserUI();
+      renderRecent();
+      renderMessages(getCurrentChat()?.messages || []);
+    }
+
+    async function loadServerChats() {
+      if (!authToken) return;
+      try {
+        const res = await fetch('/api/chats', { headers: authHeaders() });
+        if (!res.ok) throw new Error('Unauthorized');
+        const data = await res.json();
+        const serverChats = Array.isArray(data.chats) ? data.chats : [];
+        if (serverChats.length) {
+          chats = serverChats;
+        } else if (chats.length) {
+          await syncChatsToServer();
+        }
+        currentChatId = chats[0]?.id || crypto.randomUUID();
+        saveLocalChats();
+        renderRecent();
+        renderMessages(getCurrentChat()?.messages || []);
+      } catch {
+        logout();
+      }
     }
 
     function getCurrentChat() {
@@ -446,7 +668,7 @@
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             sessionId: currentChatId,
             message: composedForApi,
@@ -459,13 +681,13 @@
         if (!res.ok) throw new Error(data.error || 'Помилка запиту');
 
         chat.messages.push({ role: 'ai', text: data.reply });
-        saveChats();
+        await persistChats();
         renderMessages(chat.messages);
       } catch (err) {
         loadingDiv.remove();
         const errMsg = `Помилка з'єднання з Elis: ${err.message}`;
         chat.messages.push({ role: 'ai', text: errMsg });
-        saveChats();
+        await persistChats();
         renderMessages(chat.messages);
       }
     }
@@ -478,10 +700,28 @@
       renderMessages([]);
     }
 
+    async function initAuth() {
+      if (!authToken) {
+        renderUserUI();
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/me', { headers: authHeaders() });
+        if (!res.ok) throw new Error('Invalid token');
+        const data = await res.json();
+        currentUser = data.user;
+        renderUserUI();
+        await loadServerChats();
+      } catch {
+        logout();
+      }
+    }
+
     renderRecent();
     if (chats.length) {
       openChat(currentChatId);
     }
+    initAuth();
   </script>
 </body>
 </html>
