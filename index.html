@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elis — AI Cognitive Co-pilot</title>
+  <style>
+    :root {
+      --bg-app: #0d0c14;
+      --bg-sidebar: #12101c;
+      --bg-panel: #171525;
+      --bg-card: rgba(255, 255, 255, 0.04);
+      --bg-card-hover: rgba(139, 92, 246, 0.12);
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #8b5cf6;
+      --accent-soft: #a78bfa;
+      --accent-glow: rgba(139, 92, 246, 0.45);
+      --text-main: #f5f3ff;
+      --text-muted: #9e9bb0;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg-app); color: var(--text-main); height: 100vh; display: flex; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: 0.3px; }
+    .brand-icon {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #e879f9, #6d28d9 65%, #1e1b4b);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .btn-new-chat {
+      background: linear-gradient(135deg, #4c1d95, #6d28d9);
+      color: #fff; border: 1px solid rgba(255,255,255,0.12);
+      padding: 11px 14px; border-radius: var(--radius-md);
+      cursor: pointer; font-weight: 500; text-align: left;
+      transition: 0.2s;
+    }
+    .btn-new-chat:hover { filter: brightness(1.12); }
+
+    .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin: 4px 6px; }
+    .recent-list { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; }
+    .recent-item {
+      padding: 8px 10px; border-radius: 8px; color: #cbc7dc; font-size: 13.5px;
+      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: 0.15s;
+    }
+    .recent-item:hover { background: var(--bg-card); color: #fff; }
+    .recent-item.active { background: rgba(139, 92, 246, 0.22); color: #fff; border: 1px solid rgba(139, 92, 246, 0.35); }
+
+    .sidebar-footer { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .user-profile { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; background: var(--bg-card); }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: #4c1d95; display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+    .user-info { font-size: 12.5px; }
+    .user-info span { display: block; color: var(--text-muted); font-size: 11px; }
+
+    /* Main Workspace */
+    .main { flex: 1; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 25%, rgba(109,40,217,0.16), transparent 55%), var(--bg-app); }
+    .topbar { height: 64px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+    .mode-select {
+      background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; outline: none; cursor: pointer;
+    }
+
+    /* Welcome / Chat area */
+    .content { flex: 1; overflow-y: auto; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; }
+    .welcome { max-width: 760px; width: 100%; margin: auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .orb {
+      width: 84px; height: 84px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #f0abfc, #8b5cf6 45%, #312e81 80%);
+      box-shadow: 0 0 38px rgba(139, 92, 246, 0.55), inset 0 0 18px rgba(255,255,255,0.35);
+      animation: float 5s ease-in-out infinite;
+    }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+    .welcome h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.4px; }
+    .welcome p { color: var(--text-muted); font-size: 15px; }
+
+    .quick-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; margin-top: 10px; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 16px; text-align: left; cursor: pointer; transition: 0.2s;
+    }
+    .card:hover { background: var(--bg-card-hover); border-color: rgba(139,92,246,0.45); transform: translateY(-2px); }
+    .card h3 { font-size: 14px; margin-bottom: 6px; color: #ede9fe; }
+    .card span { font-size: 12.5px; color: var(--text-muted); line-height: 1.4; display: block; }
+
+    .chat-log { max-width: 780px; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+    .msg { padding: 14px 16px; border-radius: var(--radius-md); font-size: 14.5px; line-height: 1.55; max-width: 85%; }
+    .msg.user { align-self: flex-end; background: linear-gradient(135deg, #4c1d95, #5b21b6); border: 1px solid rgba(255,255,255,0.1); white-space: pre-wrap; }
+    .msg.ai { align-self: flex-start; background: var(--bg-panel); border: 1px solid var(--border); color: #ece9f8; }
+    .msg.ai p { margin: 0 0 8px; }
+    .msg.ai p:last-child { margin-bottom: 0; }
+    .msg.ai code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9em; background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; }
+    .code-wrap { position: relative; margin: 10px 0; }
+    .msg.ai pre {
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 36px 12px 12px;
+      overflow-x: auto;
+    }
+    .msg.ai pre code { background: none; padding: 0; }
+    .copy-btn {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(139, 92, 246, 0.25); color: #ede9fe;
+      border: 1px solid rgba(255,255,255,0.14); border-radius: 7px;
+      padding: 3px 9px; font-size: 11.5px; cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(139, 92, 246, 0.45); }
+
+    /* Composer */
+    .composer-wrap { padding: 14px 24px 22px; display: flex; justify-content: center; }
+    .composer {
+      max-width: 780px; width: 100%; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .attachments { display: flex; gap: 8px; flex-wrap: wrap; }
+    .attachment-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.4);
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; color: #ede9fe;
+    }
+    .attachment-chip button { background: none; border: none; color: #fff; cursor: pointer; font-weight: 700; }
+    .composer textarea {
+      background: transparent; border: none; color: #fff; resize: none; outline: none;
+      font-size: 14.5px; min-height: 44px; max-height: 160px; line-height: 1.45;
+    }
+    .composer-bar { display: flex; align-items: center; justify-content: space-between; }
+    .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tool-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--text-muted);
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; cursor: pointer; transition: 0.15s;
+    }
+    .tool-btn.active, .tool-btn:hover { background: rgba(139,92,246,0.18); color: #fff; border-color: var(--accent); }
+    .send-btn {
+      background: var(--accent); color: #fff; border: none; width: 34px; height: 34px;
+      border-radius: 10px; cursor: pointer; font-weight: 700; transition: 0.15s;
+    }
+    .send-btn:hover { background: var(--accent-soft); }
+
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .quick-cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-icon"></div><span>Elis</span></div>
+    <button class="btn-new-chat" onclick="newChat()">+ New Chat</button>
+    <div class="section-label">Recent</div>
+    <div class="recent-list" id="recentList"></div>
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="avatar">E</div>
+        <div class="user-info">Owner<span>Elis Workspace</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <select class="mode-select" id="modeSelect">
+        <option value="Elis Core">Elis Core (Спілкування та логіка)</option>
+        <option value="Elis Code">Elis Code (Програмування)</option>
+        <option value="Elis Search">Elis Search (Пошук та аналіз)</option>
+        <option value="Elis Vision">Elis Vision (Контент та зображення)</option>
+      </select>
+    </header>
+
+    <section class="content" id="content">
+      <div class="welcome" id="welcome">
+        <div class="orb"></div>
+        <h1>Welcome to Elis</h1>
+        <p>Твій інтелектуальний копілот. Пиши код, шукай дані, створюй контент і автоматизуй задачі.</p>
+        <div class="quick-cards">
+          <div class="card" onclick="usePrompt('Допоможи знайти помилку в моєму JavaScript коді')">
+            <h3>&lt;/&gt; Написати / виправити код</h3>
+            <span>Python, JS, HTML, CSS, архітектура вебзастосунків.</span>
+          </div>
+          <div class="card" onclick="usePrompt('Проаналізуй тему та зроби короткий висновок')">
+            <h3>Пошук і документи</h3>
+            <span>Актуальна інформація, порівняння даних, аналіз файлів.</span>
+          </div>
+          <div class="card" onclick="usePrompt('Придумай концепцію дизайну та тексти для проєкту')">
+            <h3>Контент і дизайн</h3>
+            <span>Сценарії, описи, генерація та аналіз візуалів.</span>
+          </div>
+        </div>
+      </div>
+      <div class="chat-log" id="chatLog"></div>
+    </section>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="attachments" id="attachments"></div>
+        <textarea id="input" placeholder="Напиши повідомлення для Elis..." onkeydown="handleKey(event)"></textarea>
+        <div class="composer-bar">
+          <div class="tools">
+            <input type="file" id="fileInput" hidden multiple accept=".txt,.md,.json,.csv,.js,.ts,.html,.css,.py" />
+            <input type="file" id="imageInput" hidden multiple accept="image/*" />
+            <button class="tool-btn" id="filesBtn" type="button" onclick="fileInput.click()">Files</button>
+            <button class="tool-btn" id="imagesBtn" type="button" onclick="imageInput.click()">Images</button>
+            <button class="tool-btn active" id="reasoningBtn" type="button" onclick="this.classList.toggle('active')">Reasoning</button>
+          </div>
+          <button class="send-btn" type="button" onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'elis_chats_v1';
+    const input = document.getElementById('input');
+    const chatLog = document.getElementById('chatLog');
+    const welcome = document.getElementById('welcome');
+    const modeSelect = document.getElementById('modeSelect');
+    const recentList = document.getElementById('recentList');
+    const attachmentsEl = document.getElementById('attachments');
+    const fileInput = document.getElementById('fileInput');
+    const imageInput = document.getElementById('imageInput');
+
+    let chats = loadChats();
+    let currentChatId = chats[0]?.id || crypto.randomUUID();
+    let pendingAttachments = [];
+
+    function loadChats() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = JSON.parse(raw || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveChats() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(chats.slice(0, 30)));
+    }
+
+    function getCurrentChat() {
+      return chats.find(c => c.id === currentChatId);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function formatAiMarkdown(text) {
+      const blocks = [];
+      let safe = text.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = blocks.length;
+        blocks.push(
+          `<div class="code-wrap"><button class="copy-btn" type="button" onclick="copyCode(this)">Копіювати</button><pre><code class="lang-${escapeHtml(lang)}">${escapeHtml(code.trimEnd())}</code></pre></div>`
+        );
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      safe = escapeHtml(safe)
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n{2,}/g, '</p><p>')
+        .replace(/\n/g, '<br>');
+
+      let html = `<p>${safe}</p>`;
+      blocks.forEach((block, idx) => {
+        html = html.replace(`@@CODEBLOCK_${idx}@@`, block);
+      });
+      return html;
+    }
+
+    function copyCode(btn) {
+      const code = btn.nextElementSibling?.innerText || '';
+      navigator.clipboard?.writeText(code);
+      const prev = btn.textContent;
+      btn.textContent = 'Скопійовано';
+      setTimeout(() => { btn.textContent = prev; }, 1200);
+    }
+
+    function renderRecent() {
+      recentList.innerHTML = '';
+      if (!chats.length) {
+        const empty = document.createElement('div');
+        empty.className = 'recent-item';
+        empty.textContent = 'Поки немає збережених чатів';
+        recentList.appendChild(empty);
+        return;
+      }
+      for (const chat of chats) {
+        const item = document.createElement('div');
+        item.className = `recent-item ${chat.id === currentChatId ? 'active' : ''}`;
+        item.textContent = chat.title || 'Новий чат';
+        item.onclick = () => openChat(chat.id);
+        recentList.appendChild(item);
+      }
+    }
+
+    function renderMessages(messages) {
+      chatLog.innerHTML = '';
+      if (!messages || !messages.length) {
+        welcome.style.display = 'flex';
+        return;
+      }
+      welcome.style.display = 'none';
+      for (const m of messages) {
+        const div = document.createElement('div');
+        div.className = `msg ${m.role}`;
+        if (m.role === 'ai') {
+          div.innerHTML = formatAiMarkdown(m.text);
+        } else {
+          div.textContent = m.text;
+        }
+        chatLog.appendChild(div);
+      }
+      chatLog.lastElementChild?.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function openChat(id) {
+      currentChatId = id;
+      const chat = getCurrentChat();
+      if (chat?.mode) modeSelect.value = chat.mode;
+      renderRecent();
+      renderMessages(chat?.messages || []);
+    }
+
+    function renderAttachments() {
+      attachmentsEl.innerHTML = '';
+      pendingAttachments.forEach((att, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'attachment-chip';
+        chip.innerHTML = `<span>${escapeHtml(att.name)}</span><button type="button" onclick="removeAttachment(${idx})">×</button>`;
+        attachmentsEl.appendChild(chip);
+      });
+    }
+
+    function removeAttachment(idx) {
+      pendingAttachments.splice(idx, 1);
+      renderAttachments();
+    }
+
+    function readFileAsAttachment(file, kind) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingAttachments.push({
+          kind,
+          name: file.name,
+          mimeType: file.type || 'text/plain',
+          content: String(reader.result || '')
+        });
+        renderAttachments();
+      };
+      if (kind === 'image') {
+        reader.readAsDataURL(file);
+      } else {
+        reader.readAsText(file);
+      }
+    }
+
+    fileInput.addEventListener('change', () => {
+      [...fileInput.files].forEach(f => readFileAsAttachment(f, 'file'));
+      fileInput.value = '';
+    });
+
+    imageInput.addEventListener('change', () => {
+      [...imageInput.files].forEach(f => readFileAsAttachment(f, 'image'));
+      imageInput.value = '';
+    });
+
+    function usePrompt(text) {
+      input.value = text;
+      input.focus();
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    }
+
+    async function sendMessage() {
+      const rawText = input.value.trim();
+      if (!rawText && !pendingAttachments.length) return;
+
+      const textFiles = pendingAttachments.filter(a => a.kind === 'file');
+      const images = pendingAttachments.filter(a => a.kind === 'image');
+
+      const composedForApi = [
+        rawText || 'Проаналізуй прикріплені матеріали.',
+        ...textFiles.map(f => `\n\n[Файл: ${f.name}]\n${f.content.slice(0, 6000)}`),
+        ...images.map(img => `\n\n[Зображення прикріплено: ${img.name}]`)
+      ].join('');
+
+      const displayUserText = [
+        rawText,
+        pendingAttachments.length ? `📎 ${pendingAttachments.map(a => a.name).join(', ')}` : ''
+      ].filter(Boolean).join('\n');
+
+      let chat = getCurrentChat();
+      if (!chat) {
+        chat = { id: currentChatId, title: rawText.slice(0, 36) || 'Новий чат', mode: modeSelect.value, messages: [] };
+        chats.unshift(chat);
+      } else if (!chat.messages.length) {
+        chat.title = rawText.slice(0, 36) || 'Новий чат';
+      }
+      chat.mode = modeSelect.value;
+      chat.messages.push({ role: 'user', text: displayUserText });
+
+      input.value = '';
+      pendingAttachments = [];
+      renderAttachments();
+      renderRecent();
+      renderMessages(chat.messages);
+
+      const activeTools = [...document.querySelectorAll('.tool-btn.active')].map(b => b.textContent);
+
+      const loadingDiv = document.createElement('div');
+      loadingDiv.className = 'msg ai';
+      loadingDiv.textContent = 'Elis думає...';
+      chatLog.appendChild(loadingDiv);
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: currentChatId,
+            message: composedForApi,
+            mode: modeSelect.value,
+            tools: activeTools
+          })
+        });
+        const data = await res.json();
+        loadingDiv.remove();
+        if (!res.ok) throw new Error(data.error || 'Помилка запиту');
+
+        chat.messages.push({ role: 'ai', text: data.reply });
+        saveChats();
+        renderMessages(chat.messages);
+      } catch (err) {
+        loadingDiv.remove();
+        const errMsg = `Помилка з'єднання з Elis: ${err.message}`;
+        chat.messages.push({ role: 'ai', text: errMsg });
+        saveChats();
+        renderMessages(chat.messages);
+      }
+    }
+
+    function newChat() {
+      currentChatId = crypto.randomUUID();
+      pendingAttachments = [];
+      renderAttachments();
+      renderRecent();
+      renderMessages([]);
+    }
+
+    renderRecent();
+    if (chats.length) {
+      openChat(currentChatId);
+    }
+  </script>
+</body>
+</html>
