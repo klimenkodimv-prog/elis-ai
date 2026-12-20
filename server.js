@@ -13,14 +13,16 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '15mb' }));
 
 const DATA_DIR = path.join(__dirname, 'data');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const USER_CHATS_FILE = path.join(DATA_DIR, 'user-chats.json');
 
-const AUTH_SECRET = process.env.AUTH_SECRET || crypto.createHash('sha256').update(process.env.GEMINI_API_KEY || 'elis-dev-secret').digest('hex');
+const AUTH_SECRET =
+  process.env.AUTH_SECRET ||
+  crypto.createHash('sha256').update(process.env.GEMINI_API_KEY || 'elis-dev-secret').digest('hex');
 
 const sessions = new Map();
 let users = [];
@@ -72,7 +74,9 @@ function verifyPassword(password, stored) {
 }
 
 function signToken(payload) {
-  const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 1000 * 60 * 60 * 24 * 7 })).toString('base64url');
+  const body = Buffer.from(
+    JSON.stringify({ ...payload, exp: Date.now() + 1000 * 60 * 60 * 24 * 7 })
+  ).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
@@ -201,6 +205,105 @@ app.put('/api/chats', async (req, res) => {
   userChats[user.id] = incoming;
   await saveJsonFile(USER_CHATS_FILE, userChats);
   res.json({ ok: true, count: incoming.length });
+});
+
+// Генерация изображений (Gemini Image API)
+app.post('/api/media/image', async (req, res) => {
+  try {
+    const prompt = String(req.body?.prompt || '').trim();
+    if (!prompt) {
+      return res.status(400).json({ error: 'Опиши зображення у полі вводу.' });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'Не задано GEMINI_API_KEY у .env' });
+    }
+
+    const model = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.0-flash-exp-image-generation';
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+        })
+      }
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.error?.message || 'Не вдалося згенерувати зображення (перевір квоту або GEMINI_IMAGE_MODEL).'
+      });
+    }
+
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const imagePart = parts.find(p => p.inlineData?.data);
+    const textPart = parts.filter(p => p.text).map(p => p.text).join('\n');
+
+    if (!imagePart) {
+      return res.status(502).json({
+        error: textPart || 'Модель не повернула зображення. Спробуй інший опис або GEMINI_IMAGE_MODEL.'
+      });
+    }
+
+    res.json({
+      imageUrl: `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`,
+      caption: textPart || prompt
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Помилка генерації зображення' });
+  }
+});
+
+// Генерация сценария/раскадровки ролика + заготовка под AI-видео
+app.post('/api/media/video', async (req, res) => {
+  try {
+    const prompt = String(req.body?.prompt || '').trim();
+    if (!prompt) {
+      return res.status(400).json({ error: 'Опиши ідею відеоролика.' });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'Не задано GEMINI_API_KEY у .env' });
+    }
+
+    const systemInstruction =
+      'Ти режисер і монтажер коротких відео (Reels/TikTok/Shorts). Створи чітку розкадровку на 4-6 сцен: таймінг (наприклад 0-3с), опис кадру, текст титрів на екрані та промпт для генерації зображення.';
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts: [{ text: `Ідея відео: ${prompt}` }] }]
+        })
+      }
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({ error: data.error?.message || 'Помилка Gemini API' });
+    }
+
+    const storyboard =
+      data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') ||
+      'Не вдалося сформувати сценарій.';
+
+    res.json({
+      status: 'storyboard_ready',
+      storyboard,
+      note: 'Пряма генерація AI-відео по API потребує підключеного білінгу. Зараз ти можеш зібрати готовий .webm ролик із кадрів і титрів прямо у вкладці «Відео / Монтаж».'
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Помилка підготовки відео' });
+  }
 });
 
 app.post('/api/chat', async (req, res) => {

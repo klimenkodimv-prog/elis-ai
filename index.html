@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Еліс — ШІ агент | Elis AI</title>
-  <meta name="description" content="Еліс (Elis AI) — ШІ агент та інтелектуальний копілот онлайн. Пиши код, аналізуй файли, шукай ідеї та спілкуйся в чаті." />
+  <meta name="description" content="Еліс (Elis AI) — ШІ агент та інтелектуальний копілот онлайн. Пиши код, аналізуй файли, генеруй картинки та монтуй короткі відео." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://elis-ai.onrender.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Еліс — ШІ агент | Elis AI" />
-  <meta property="og:description" content="Онлайн ШІ агент Elis для коду, аналізу документів і щоденних задач." />
+  <meta property="og:description" content="Онлайн ШІ агент Elis для коду, аналізу документів, генерації зображень і монтажу відео." />
   <meta property="og:url" content="https://elis-ai.onrender.com/" />
   <meta name="google-site-verification" content="D_uNiHl0jCS3JFxofNY1nDerrQk8OXwwXB5tmyJAPSk" />
   <style>
@@ -93,7 +93,7 @@
     .sync-status { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 
     /* Welcome / Chat area */
-    .content { flex: 1; overflow-y: auto; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; }
+    .content { flex: 1; overflow-y: auto; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
     .welcome { max-width: 760px; width: 100%; margin: auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
     .orb {
       width: 84px; height: 84px; border-radius: 50%;
@@ -122,6 +122,10 @@
     .msg.ai p { margin: 0 0 8px; }
     .msg.ai p:last-child { margin-bottom: 0; }
     .msg.ai code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9em; background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; }
+    .msg img.generated-img { max-width: 100%; border-radius: 10px; margin-top: 8px; display: block; border: 1px solid var(--border); }
+    .msg video.generated-video { max-width: 100%; border-radius: 10px; margin-top: 8px; display: block; background: #000; }
+    .dl-link { display: inline-block; margin-top: 8px; color: var(--accent-soft); font-size: 12.5px; text-decoration: none; }
+    .dl-link:hover { text-decoration: underline; }
     .code-wrap { position: relative; margin: 10px 0; }
     .msg.ai pre {
       background: rgba(0, 0, 0, 0.42);
@@ -139,12 +143,56 @@
     }
     .copy-btn:hover { background: rgba(139, 92, 246, 0.45); }
 
+    /* Video Editor Panel */
+    .video-panel {
+      display: none;
+      max-width: 780px;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .video-panel.open { display: flex; }
+    .video-panel h3 { font-size: 15px; color: #ede9fe; }
+    .video-panel p { font-size: 12.5px; color: var(--text-muted); }
+    .video-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .video-row input[type="text"], .video-row input[type="number"] {
+      background: var(--bg-app); border: 1px solid var(--border); color: #fff;
+      border-radius: 10px; padding: 8px 12px; font-size: 13px; outline: none;
+    }
+    .video-row input[type="text"] { flex: 1; min-width: 180px; }
+    .video-row input[type="number"] { width: 90px; }
+    .frame-list { display: flex; gap: 8px; flex-wrap: wrap; }
+    .frame-thumb {
+      position: relative; width: 72px; height: 72px; border-radius: 8px; overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .frame-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .frame-thumb button {
+      position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.7); color: #fff;
+      border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; cursor: pointer;
+    }
+    .render-btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 10px;
+      padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .render-btn:hover { background: var(--accent-soft); }
+
     /* Composer */
     .composer-wrap { padding: 14px 24px 22px; display: flex; justify-content: center; }
     .composer {
       max-width: 780px; width: 100%; background: var(--bg-panel); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
     }
+    .action-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .action-tab {
+      background: transparent; border: 1px solid var(--border); color: var(--text-muted);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; cursor: pointer; transition: 0.15s;
+    }
+    .action-tab.active { background: rgba(139,92,246,0.22); color: #fff; border-color: var(--accent); }
     .attachments { display: flex; gap: 8px; flex-wrap: wrap; }
     .attachment-chip {
       display: inline-flex; align-items: center; gap: 6px;
@@ -250,27 +298,47 @@
       <div class="welcome" id="welcome">
         <div class="orb"></div>
         <h1>Welcome to Elis</h1>
-        <p>Твій інтелектуальний копілот. Пиши код, шукай дані, створюй контент і автоматизуй задачі.</p>
+        <p>Твій інтелектуальний копілот. Пиши код, генеруй картинки та збирай короткі відео в браузері.</p>
         <div class="quick-cards">
           <div class="card" onclick="usePrompt('Допоможи знайти помилку в моєму JavaScript коді')">
             <h3>&lt;/&gt; Написати / виправити код</h3>
             <span>Python, JS, HTML, CSS, архітектура вебзастосунків.</span>
           </div>
-          <div class="card" onclick="usePrompt('Проаналізуй тему та зроби короткий висновок')">
-            <h3>Пошук і документи</h3>
-            <span>Актуальна інформація, порівняння даних, аналіз файлів.</span>
+          <div class="card" onclick="setActionMode('image'); usePrompt('Кіберпанк місто вночі, неон, дощ, 4k');">
+            <h3>Генерація картинок</h3>
+            <span>Створи візуал за описом прямо у чаті.</span>
           </div>
-          <div class="card" onclick="usePrompt('Придумай концепцію дизайну та тексти для проєкту')">
-            <h3>Контент і дизайн</h3>
-            <span>Сценарії, описи, генерація та аналіз візуалів.</span>
+          <div class="card" onclick="setActionMode('video'); usePrompt('Короткий рекламний ролик для IT-стартапу на 15 секунд');">
+            <h3>Відео та монтаж</h3>
+            <span>Сценарій від ШІ + склейка кадрів із титрами в .webm.</span>
           </div>
         </div>
       </div>
+
+      <div class="video-panel" id="videoPanel">
+        <h3>Міні-монтаж у браузері (без навантаження на Render)</h3>
+        <p>Завантаж картинки/кадри, додай титри й збери відеоролик `.webm` прямо на своєму пристрої.</p>
+        <div class="video-row">
+          <input type="file" id="videoFramesInput" hidden multiple accept="image/*" />
+          <button class="auth-btn" style="flex:0 0 auto;" type="button" onclick="videoFramesInput.click()">+ Додати кадри</button>
+          <input type="text" id="videoCaptionInput" placeholder="Текст титрів (напр. Elis AI — майбутнє)" />
+          <input type="number" id="videoDurationInput" min="1" max="10" value="2" title="Секунд на кадр" />
+          <button class="render-btn" type="button" onclick="renderClientVideo()">Зібрати .webm ролик</button>
+        </div>
+        <div class="frame-list" id="frameList"></div>
+        <div id="videoStatus" style="font-size:12.5px; color:var(--text-muted);"></div>
+      </div>
+
       <div class="chat-log" id="chatLog"></div>
     </section>
 
     <div class="composer-wrap">
       <div class="composer">
+        <div class="action-tabs">
+          <button class="action-tab active" type="button" data-mode="chat" onclick="setActionMode('chat')">Чат</button>
+          <button class="action-tab" type="button" data-mode="image" onclick="setActionMode('image')">Картинка</button>
+          <button class="action-tab" type="button" data-mode="video" onclick="setActionMode('video')">Відео / Монтаж</button>
+        </div>
         <div class="attachments" id="attachments"></div>
         <textarea id="input" placeholder="Напиши повідомлення для Elis..." onkeydown="handleKey(event)"></textarea>
         <div class="composer-bar">
@@ -316,6 +384,10 @@
     const imageInput = document.getElementById('imageInput');
     const syncStatus = document.getElementById('syncStatus');
     const topbarAuthBtn = document.getElementById('topbarAuthBtn');
+    const videoPanel = document.getElementById('videoPanel');
+    const videoFramesInput = document.getElementById('videoFramesInput');
+    const frameList = document.getElementById('frameList');
+    const videoStatus = document.getElementById('videoStatus');
 
     const authModal = document.getElementById('authModal');
     const tabLogin = document.getElementById('tabLogin');
@@ -326,12 +398,133 @@
     const authError = document.getElementById('authError');
     const authSubmit = document.getElementById('authSubmit');
 
+    let actionMode = 'chat';
+    let videoFrames = [];
     let authMode = 'login';
     let authToken = localStorage.getItem(TOKEN_KEY) || '';
     let currentUser = null;
     let chats = loadLocalChats();
     let currentChatId = chats[0]?.id || crypto.randomUUID();
     let pendingAttachments = [];
+
+    function setActionMode(mode) {
+      actionMode = mode;
+      document.querySelectorAll('.action-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      videoPanel.classList.toggle('open', mode === 'video');
+      if (mode === 'image') {
+        input.placeholder = 'Опиши картинку для генерації...';
+      } else if (mode === 'video') {
+        input.placeholder = 'Опиши ідею відео для сценарію/розкадровки...';
+      } else {
+        input.placeholder = 'Напиши повідомлення для Elis...';
+      }
+    }
+
+    function renderVideoFrames() {
+      frameList.innerHTML = '';
+      videoFrames.forEach((frame, idx) => {
+        const div = document.createElement('div');
+        div.className = 'frame-thumb';
+        div.innerHTML = `<img src="${frame.dataUrl}" alt="frame ${idx + 1}" /><button type="button" onclick="removeVideoFrame(${idx})">×</button>`;
+        frameList.appendChild(div);
+      });
+    }
+
+    function removeVideoFrame(idx) {
+      videoFrames.splice(idx, 1);
+      renderVideoFrames();
+    }
+
+    videoFramesInput.addEventListener('change', () => {
+      [...videoFramesInput.files].forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          videoFrames.push({ name: file.name, dataUrl: String(reader.result || '') });
+          renderVideoFrames();
+        };
+        reader.readAsDataURL(file);
+      });
+      videoFramesInput.value = '';
+    });
+
+    async function renderClientVideo() {
+      if (!videoFrames.length) {
+        videoStatus.textContent = 'Спочатку додай хоча б 1 кадр.';
+        return;
+      }
+      if (!window.MediaRecorder) {
+        videoStatus.textContent = 'Твій браузер не підтримує MediaRecorder.';
+        return;
+      }
+
+      const secPerFrame = Math.max(1, Math.min(10, Number(document.getElementById('videoDurationInput').value) || 2));
+      const caption = document.getElementById('videoCaptionInput').value.trim();
+
+      videoStatus.textContent = 'Рендер ролика в браузері...';
+      const canvas = document.createElement('canvas');
+      canvas.width = 720;
+      canvas.height = 1280;
+      const ctx = canvas.getContext('2d');
+
+      const stream = canvas.captureStream(30);
+      const chunks = [];
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const done = new Promise(resolve => { recorder.onstop = resolve; });
+      recorder.start();
+
+      for (const frame of videoFrames) {
+        const img = new Image();
+        img.src = frame.dataUrl;
+        await new Promise(res => { img.onload = res; img.onerror = res; });
+
+        const totalMs = secPerFrame * 1000;
+        const start = performance.now();
+        while (performance.now() - start < totalMs) {
+          ctx.fillStyle = '#0d0c14';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const scale = Math.max(canvas.width / (img.width || 1), canvas.height / (img.height || 1));
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+
+          if (caption) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.fillRect(0, canvas.height - 170, canvas.width, 130);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 38px Inter, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(caption, canvas.width / 2, canvas.height - 95, canvas.width - 60);
+          }
+
+          await new Promise(r => requestAnimationFrame(r));
+        }
+      }
+
+      recorder.stop();
+      await done;
+
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const videoUrl = URL.createObjectURL(blob);
+      videoStatus.textContent = 'Готово! Ролик додано в чат.';
+
+      const chat = ensureCurrentChat('Відео монтаж');
+      chat.messages.push({ role: 'ai', text: `Зібрано ролик (${videoFrames.length} кадр., ${videoFrames.length * secPerFrame} с).`, videoUrl });
+      renderMessages(chat.messages);
+    }
+
+    function ensureCurrentChat(defaultTitle = 'Новий чат') {
+      let chat = getCurrentChat();
+      if (!chat) {
+        chat = { id: currentChatId, title: defaultTitle.slice(0, 36), mode: modeSelect.value, messages: [] };
+        chats.unshift(chat);
+      }
+      return chat;
+    }
 
     function authHeaders(extra = {}) {
       const headers = { ...extra };
@@ -570,7 +763,32 @@
         const div = document.createElement('div');
         div.className = `msg ${m.role}`;
         if (m.role === 'ai') {
-          div.innerHTML = formatAiMarkdown(m.text);
+          div.innerHTML = formatAiMarkdown(m.text || '');
+          if (m.imageUrl) {
+            const img = document.createElement('img');
+            img.src = m.imageUrl;
+            img.className = 'generated-img';
+            div.appendChild(img);
+            const a = document.createElement('a');
+            a.href = m.imageUrl;
+            a.download = 'elis-image.png';
+            a.className = 'dl-link';
+            a.textContent = 'Завантажити картинку';
+            div.appendChild(a);
+          }
+          if (m.videoUrl) {
+            const vid = document.createElement('video');
+            vid.src = m.videoUrl;
+            vid.controls = true;
+            vid.className = 'generated-video';
+            div.appendChild(vid);
+            const a = document.createElement('a');
+            a.href = m.videoUrl;
+            a.download = 'elis-video.webm';
+            a.className = 'dl-link';
+            a.textContent = 'Завантажити відео (.webm)';
+            div.appendChild(a);
+          }
         } else {
           div.textContent = m.text;
         }
@@ -592,154 +810,3 @@
       pendingAttachments.forEach((att, idx) => {
         const chip = document.createElement('div');
         chip.className = 'attachment-chip';
-        chip.innerHTML = `<span>${escapeHtml(att.name)}</span><button type="button" onclick="removeAttachment(${idx})">×</button>`;
-        attachmentsEl.appendChild(chip);
-      });
-    }
-
-    function removeAttachment(idx) {
-      pendingAttachments.splice(idx, 1);
-      renderAttachments();
-    }
-
-    function readFileAsAttachment(file, kind) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        pendingAttachments.push({
-          kind,
-          name: file.name,
-          mimeType: file.type || 'text/plain',
-          content: String(reader.result || '')
-        });
-        renderAttachments();
-      };
-      if (kind === 'image') {
-        reader.readAsDataURL(file);
-      } else {
-        reader.readAsText(file);
-      }
-    }
-
-    fileInput.addEventListener('change', () => {
-      [...fileInput.files].forEach(f => readFileAsAttachment(f, 'file'));
-      fileInput.value = '';
-    });
-
-    imageInput.addEventListener('change', () => {
-      [...imageInput.files].forEach(f => readFileAsAttachment(f, 'image'));
-      imageInput.value = '';
-    });
-
-    function usePrompt(text) {
-      input.value = text;
-      input.focus();
-    }
-
-    function handleKey(e) {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
-      }
-    }
-
-    async function sendMessage() {
-      const rawText = input.value.trim();
-      if (!rawText && !pendingAttachments.length) return;
-
-      const textFiles = pendingAttachments.filter(a => a.kind === 'file');
-      const images = pendingAttachments.filter(a => a.kind === 'image');
-
-      const composedForApi = [
-        rawText || 'Проаналізуй прикріплені матеріали.',
-        ...textFiles.map(f => `\n\n[Файл: ${f.name}]\n${f.content.slice(0, 6000)}`),
-        ...images.map(img => `\n\n[Зображення прикріплено: ${img.name}]`)
-      ].join('');
-
-      const displayUserText = [
-        rawText,
-        pendingAttachments.length ? `📎 ${pendingAttachments.map(a => a.name).join(', ')}` : ''
-      ].filter(Boolean).join('\n');
-
-      let chat = getCurrentChat();
-      if (!chat) {
-        chat = { id: currentChatId, title: rawText.slice(0, 36) || 'Новий чат', mode: modeSelect.value, messages: [] };
-        chats.unshift(chat);
-      } else if (!chat.messages.length) {
-        chat.title = rawText.slice(0, 36) || 'Новий чат';
-      }
-      chat.mode = modeSelect.value;
-      chat.messages.push({ role: 'user', text: displayUserText });
-
-      input.value = '';
-      pendingAttachments = [];
-      renderAttachments();
-      renderRecent();
-      renderMessages(chat.messages);
-
-      const activeTools = [...document.querySelectorAll('.tool-btn.active')].map(b => b.textContent);
-
-      const loadingDiv = document.createElement('div');
-      loadingDiv.className = 'msg ai';
-      loadingDiv.textContent = 'Elis думає...';
-      chatLog.appendChild(loadingDiv);
-
-      try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            sessionId: currentChatId,
-            message: composedForApi,
-            mode: modeSelect.value,
-            tools: activeTools
-          })
-        });
-        const data = await res.json();
-        loadingDiv.remove();
-        if (!res.ok) throw new Error(data.error || 'Помилка запиту');
-
-        chat.messages.push({ role: 'ai', text: data.reply });
-        await persistChats();
-        renderMessages(chat.messages);
-      } catch (err) {
-        loadingDiv.remove();
-        const errMsg = `Помилка з'єднання з Elis: ${err.message}`;
-        chat.messages.push({ role: 'ai', text: errMsg });
-        await persistChats();
-        renderMessages(chat.messages);
-      }
-    }
-
-    function newChat() {
-      currentChatId = crypto.randomUUID();
-      pendingAttachments = [];
-      renderAttachments();
-      renderRecent();
-      renderMessages([]);
-    }
-
-    async function initAuth() {
-      if (!authToken) {
-        renderUserUI();
-        return;
-      }
-      try {
-        const res = await fetch('/api/auth/me', { headers: authHeaders() });
-        if (!res.ok) throw new Error('Invalid token');
-        const data = await res.json();
-        currentUser = data.user;
-        renderUserUI();
-        await loadServerChats();
-      } catch {
-        logout();
-      }
-    }
-
-    renderRecent();
-    if (chats.length) {
-      openChat(currentChatId);
-    }
-    initAuth();
-  </script>
-</body>
-</html>
