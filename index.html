@@ -810,3 +810,214 @@
       pendingAttachments.forEach((att, idx) => {
         const chip = document.createElement('div');
         chip.className = 'attachment-chip';
+        chip.innerHTML = `<span>${escapeHtml(att.name)}</span><button type="button" onclick="removeAttachment(${idx})">×</button>`;
+        attachmentsEl.appendChild(chip);
+      });
+    }
+
+    function removeAttachment(idx) {
+      pendingAttachments.splice(idx, 1);
+      renderAttachments();
+    }
+
+    function readFileAsAttachment(file, kind) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingAttachments.push({
+          kind,
+          name: file.name,
+          mimeType: file.type || 'text/plain',
+          content: String(reader.result || '')
+        });
+        renderAttachments();
+      };
+      if (kind === 'image') {
+        reader.readAsDataURL(file);
+      } else {
+        reader.readAsText(file);
+      }
+    }
+
+    fileInput.addEventListener('change', () => {
+      [...fileInput.files].forEach(f => readFileAsAttachment(f, 'file'));
+      fileInput.value = '';
+    });
+
+    imageInput.addEventListener('change', () => {
+      [...imageInput.files].forEach(f => readFileAsAttachment(f, 'image'));
+      imageInput.value = '';
+    });
+
+    function usePrompt(text) {
+      input.value = text;
+      input.focus();
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    }
+
+    async function sendMessage() {
+      const rawText = input.value.trim();
+      if (!rawText && !pendingAttachments.length) return;
+
+      const chat = ensureCurrentChat(rawText || 'Новий чат');
+      chat.mode = modeSelect.value;
+
+      if (actionMode === 'image') {
+        chat.messages.push({ role: 'user', text: `🖼 ${rawText}` });
+        input.value = '';
+        renderRecent();
+        renderMessages(chat.messages);
+
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'msg ai';
+        loadingDiv.textContent = 'Elis генерує картинку...';
+        chatLog.appendChild(loadingDiv);
+
+        try {
+          const res = await fetch('/api/media/image', {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ prompt: rawText })
+          });
+          const data = await res.json();
+          loadingDiv.remove();
+          if (!res.ok) throw new Error(data.error || 'Помилка генерації');
+          chat.messages.push({ role: 'ai', text: data.caption || rawText, imageUrl: data.imageUrl });
+          await persistChats();
+          renderMessages(chat.messages);
+        } catch (err) {
+          loadingDiv.remove();
+          chat.messages.push({ role: 'ai', text: `Помилка генерації картинки: ${err.message}` });
+          renderMessages(chat.messages);
+        }
+        return;
+      }
+
+      if (actionMode === 'video') {
+        chat.messages.push({ role: 'user', text: `🎬 ${rawText}` });
+        input.value = '';
+        renderRecent();
+        renderMessages(chat.messages);
+
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'msg ai';
+        loadingDiv.textContent = 'Elis готує сценарій і розкадровку...';
+        chatLog.appendChild(loadingDiv);
+
+        try {
+          const res = await fetch('/api/media/video', {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ prompt: rawText })
+          });
+          const data = await res.json();
+          loadingDiv.remove();
+          if (!res.ok) throw new Error(data.error || 'Помилка сценарію');
+          chat.messages.push({ role: 'ai', text: `${data.storyboard}\n\n${data.note || ''}` });
+          await persistChats();
+          renderMessages(chat.messages);
+        } catch (err) {
+          loadingDiv.remove();
+          chat.messages.push({ role: 'ai', text: `Помилка відео-режиму: ${err.message}` });
+          renderMessages(chat.messages);
+        }
+        return;
+      }
+
+      const textFiles = pendingAttachments.filter(a => a.kind === 'file');
+      const images = pendingAttachments.filter(a => a.kind === 'image');
+
+      const composedForApi = [
+        rawText || 'Проаналізуй прикріплені матеріали.',
+        ...textFiles.map(f => `\n\n[Файл: ${f.name}]\n${f.content.slice(0, 6000)}`),
+        ...images.map(img => `\n\n[Зображення прикріплено: ${img.name}]`)
+      ].join('');
+
+      const displayUserText = [
+        rawText,
+        pendingAttachments.length ? `📎 ${pendingAttachments.map(a => a.name).join(', ')}` : ''
+      ].filter(Boolean).join('\n');
+
+      if (!chat.messages.length) {
+        chat.title = rawText.slice(0, 36) || 'Новий чат';
+      }
+      chat.messages.push({ role: 'user', text: displayUserText });
+
+      input.value = '';
+      pendingAttachments = [];
+      renderAttachments();
+      renderRecent();
+      renderMessages(chat.messages);
+
+      const activeTools = [...document.querySelectorAll('.tool-btn.active')].map(b => b.textContent);
+
+      const loadingDiv = document.createElement('div');
+      loadingDiv.className = 'msg ai';
+      loadingDiv.textContent = 'Elis думає...';
+      chatLog.appendChild(loadingDiv);
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            sessionId: currentChatId,
+            message: composedForApi,
+            mode: modeSelect.value,
+            tools: activeTools
+          })
+        });
+        const data = await res.json();
+        loadingDiv.remove();
+        if (!res.ok) throw new Error(data.error || 'Помилка запиту');
+
+        chat.messages.push({ role: 'ai', text: data.reply });
+        await persistChats();
+        renderMessages(chat.messages);
+      } catch (err) {
+        loadingDiv.remove();
+        const errMsg = `Помилка з'єднання з Elis: ${err.message}`;
+        chat.messages.push({ role: 'ai', text: errMsg });
+        await persistChats();
+        renderMessages(chat.messages);
+      }
+    }
+
+    function newChat() {
+      currentChatId = crypto.randomUUID();
+      pendingAttachments = [];
+      renderAttachments();
+      renderRecent();
+      renderMessages([]);
+    }
+
+    async function initAuth() {
+      if (!authToken) {
+        renderUserUI();
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/me', { headers: authHeaders() });
+        if (!res.ok) throw new Error('Invalid token');
+        const data = await res.json();
+        currentUser = data.user;
+        renderUserUI();
+        await loadServerChats();
+      } catch {
+        logout();
+      }
+    }
+
+    renderRecent();
+    if (chats.length) {
+      openChat(currentChatId);
+    }
+    initAuth();
+  </script>
+</body>
+</html>
